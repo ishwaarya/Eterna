@@ -156,7 +156,7 @@ router.post('/', (req, res, next) => {
         shippingCost,
         total,
         createdAt,
-      ], function(insertErr) {
+      ], function (insertErr) {
         if (insertErr) return next(insertErr);
 
         const orderId = this.lastID;
