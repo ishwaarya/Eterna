@@ -1,6 +1,10 @@
 import { products as fallbackProducts, categories as fallbackCategories } from '../data/products';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+if (import.meta.env.PROD && !BASE_URL) {
+  console.warn('VITE_API_BASE_URL is not configured; API requests will target the same origin.');
+}
 
 async function request(endpoint, options = {}) {
   const url = `${BASE_URL}${endpoint}`;

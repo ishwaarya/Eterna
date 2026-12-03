@@ -59,9 +59,10 @@ ETERNA/
 ├── .gitignore                         # Git ignore rules for secrets, deps, builds & logs
 ├── README.md                          # Project documentation
 ├── backend/
+│   ├── .env.example                   # Backend environment variables template
 │   ├── package.json                   # Backend dependencies & scripts
-│   ├── server.js                      # Express app, middleware, health, newsletter & appointment routes
-│   ├── test_api.js                    # Automated end-to-end backend API test script
+│   ├── server.js                      # Express app, CORS, health, newsletter & appointment routes
+│   ├── test_api.js                    # Automated end-to-end backend API & CORS test script
 │   ├── db/
 │   │   ├── database.js                # SQLite connection, schema migrations & seeding
 │   │   ├── seedData.js                # 24-product catalogue seed dataset
@@ -70,6 +71,8 @@ ETERNA/
 │       ├── products.js                # Product listing, filtering, categories & slug/id endpoints
 │       └── orders.js                  # Order creation (Zod-validated) & order retrieval endpoints
 └── frontend/
+    ├── .env.example                   # Frontend environment variables template
+    ├── vercel.json                    # Vercel SPA rewrite rules for client-side routing
     ├── package.json                   # Frontend dependencies & Vite scripts
     ├── index.html                     # HTML entry point & Google Fonts links
     ├── vite.config.js                 # Vite config with /api proxy to localhost:5000
@@ -138,10 +141,10 @@ npm -v
    npm install
    ```
 
-4. **Optional environment variables**:
-   - The application works out of the box without a `.env` file.
-   - Backend port defaults to `5000` (override with `PORT` in your environment).
-   - Frontend API base URL defaults to `""`, using Vite's dev proxy from `/api` to `http://localhost:5000` (override with `VITE_API_BASE_URL` when deploying separately).
+4. **Environment variables**:
+   - Reference templates are provided in `backend/.env.example` and `frontend/.env.example`.
+   - For local development, the app works out of the box without a `.env` file (`PORT` defaults to `5000`, and `VITE_API_BASE_URL` defaults to `""`, using Vite's `/api` proxy to `http://localhost:5000`).
+   - Never commit real `.env` files or credentials to Git; `.gitignore` excludes `.env` and `.env.*` automatically.
 
 ---
 
@@ -149,8 +152,9 @@ npm -v
 
 ETERNA uses **SQLite3** with automatic schema setup and seeding—no external database server is required.
 
-- **Database Location**: `backend/db/eterna.db`
-- **Initialization Script**: `backend/db/database.js` (executed automatically when the backend starts)
+- **Database Location**: Configurable via `DATABASE_PATH` (defaults to `backend/db/eterna.db`).
+- **Initialization Script**: `backend/db/database.js` (creates parent directories if missing and runs schema setup/seeding via `dbReady` before handling API requests).
+- **Render Persistent Storage**: On Render, attach a **Persistent Disk** (for example mounted at `/var/data`) and set `DATABASE_PATH=/var/data/eterna.db` so orders, subscribers, and appointments persist across deploys and restarts. Without a persistent disk, Render's ephemeral filesystem re-creates and re-seeds the 24 products and 3 sample orders on startup.
 - **Tables Created**:
   - `products`: Stores product `id`, `sku`, `name`, `category`, `material`, `price`, `heel`, `slug`, `image`, and `colors` (JSON-serialized array).
   - `orders`: Stores `id`, `orderNumber`, customer contact & shipping fields, `shippingMethod`, `subtotal`, `shippingCost`, `total`, `status`, and `createdAt`.
@@ -228,8 +232,6 @@ npm run preview
 ## Testing the Application
 
 ### Automated Backend API Test Suite
-Make sure no separate backend process is already occupying port `5000` (as `test_api.js` imports `server.js`), then run:
-
 From the project root:
 ```bash
 npm run test:backend
@@ -240,15 +242,17 @@ cd backend
 npm test
 ```
 
-The script (`backend/test_api.js`) starts an Express test instance on port `5055` and verifies:
-1. `GET /api/health` status response
-2. `GET /api/products` returns all 24 products with parsed `colors` arrays
-3. `GET /api/products/categories` returns all 6 categories
-4. `GET /api/products/aurelia-stiletto` single-product lookup
-5. `POST /api/orders` Zod validation, server-side pricing, and order creation
-6. `GET /api/orders` confirms the created order and its line items persist in SQLite
-7. `POST /api/newsletter` email subscription persistence
-8. `POST /api/appointments` appointment booking persistence
+The script (`backend/test_api.js`) creates an isolated temporary SQLite database, starts an Express test instance on port `5055` (`SKIP_SERVER_LISTEN=true`), and verifies:
+1. `GET /api/health` and `GET /health` return HTTP `200` with `database: "connected"` and `productCount: 24`
+2. CORS allows the configured Vercel origin and `*.vercel.app` preview origins while blocking unknown origins (`403`)
+3. `GET /api/products` returns all 24 products with parsed `colors` arrays
+4. `GET /api/products/categories` returns all 6 categories
+5. `GET /api/products/aurelia-stiletto` single-product lookup
+6. `POST /api/orders` rejects invalid payloads (`400`) with Zod validation details
+7. `POST /api/orders` computes totals server-side and persists the order + items
+8. `GET /api/orders` confirms the created order and its line items persist in SQLite
+9. `POST /api/newsletter` email subscription persistence
+10. `POST /api/appointments` appointment booking persistence
 
 ### Frontend Verification
 1. Verify the production bundle builds without errors:
@@ -260,4 +264,44 @@ The script (`backend/test_api.js`) starts an Express test instance on port `5055
    - Adding a product to the bag from `/shop` or `/product/:slug`
    - Completing the 3-step checkout on `/checkout` and confirming an `ET-ORD-XXXX` receipt appears on `/order-confirmed` and `/account`
    - Submitting the newsletter form in the footer and booking an appointment on `/stores`
+
+---
+
+## Production Deployment (Render + Vercel)
+
+Deploy the **backend on Render** first so you have its public HTTPS URL for the frontend's environment variable, then deploy the **frontend on Vercel** and add the Vercel URL back to Render's CORS settings.
+
+### 1. Deploy Backend on Render
+
+1. Create a new **Web Service** on [Render](https://render.com) connected to your GitHub repository.
+2. Configure the service settings:
+   - **Root Directory**: `backend`
+   - **Runtime**: `Node`
+   - **Build Command**: `npm ci` *(cleanly installs Linux native bindings for `sqlite3` from `package-lock.json`)*
+   - **Start Command**: `npm start`
+   - **Health Check Path**: `/api/health`
+3. *(Recommended for persistent SQLite data)* Attach a **Persistent Disk** in Render:
+   - **Mount Path**: `/var/data`
+   - **Size**: `1 GB`
+4. Set **Environment Variables** in Render:
+   - `NODE_ENV` = `production`
+   - `FRONTEND_URL` = `https://<your-vercel-app>.vercel.app`
+   - `CORS_ORIGIN` = `https://<your-vercel-app>.vercel.app` *(comma-separated if using custom domains)*
+   - `ALLOW_VERCEL_PREVIEWS` = `true` *(optional; allows `https://*.vercel.app` preview deployments)*
+   - `DATABASE_PATH` = `/var/data/eterna.db` *(when using a Render Persistent Disk; omit to use `./db/eterna.db`)*
+   - *(Do not hardcode `PORT`—Render injects `process.env.PORT` automatically, and `backend/server.js` reads it.)*
+5. Deploy and verify `https://<your-render-service>.onrender.com/api/health` returns `"status": "ok"` and `"database": "connected"`.
+
+### 2. Deploy Frontend on Vercel
+
+1. Import your GitHub repository in [Vercel](https://vercel.com).
+2. Configure the project settings:
+   - **Root Directory**: `frontend`
+   - **Framework Preset**: `Vite`
+   - **Build Command**: `npm ci && npm run build`
+   - **Output Directory**: `dist`
+3. Set **Environment Variables** in Vercel:
+   - `VITE_API_BASE_URL` = `https://<your-render-service>.onrender.com` *(no trailing slash)*
+4. Deploy. `frontend/vercel.json` is included so React Router sub-routes (`/shop`, `/product/:slug`, `/checkout`, `/account`, `/stores`) rewrite cleanly to `/index.html`.
+5. Once Vercel assigns your production URL, update `FRONTEND_URL` / `CORS_ORIGIN` in Render to match it exactly and redeploy/restart the Render service.
 

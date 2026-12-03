@@ -201,7 +201,7 @@ router.post('/', (req, res, next) => {
 
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues || error.errors });
     }
     next(error);
   }

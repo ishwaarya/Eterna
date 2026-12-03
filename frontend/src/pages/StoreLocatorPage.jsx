@@ -120,9 +120,8 @@ export default function StoreLocatorPage() {
       setAppointmentEmail('')
     } catch (err) {
       console.warn('Appointment booking error:', err)
-      setAppointmentStatus('success')
-      setAppointmentMsg('Appointment request received. Our concierge will contact you shortly.')
-      setAppointmentEmail('')
+      setAppointmentStatus('error')
+      setAppointmentMsg(err.message || 'Unable to submit request right now. Please try again shortly.')
     }
   }
 

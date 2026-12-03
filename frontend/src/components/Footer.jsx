@@ -23,9 +23,8 @@ export default function Footer() {
       setEmail('')
     } catch (err) {
       console.warn('Newsletter subscription error:', err)
-      setStatus('success')
-      setFeedback('Thank you for subscribing to The Atelier.')
-      setEmail('')
+      setStatus('error')
+      setFeedback(err.message || 'Unable to subscribe right now. Please try again shortly.')
     }
   }
 
