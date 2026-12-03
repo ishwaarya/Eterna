@@ -151,6 +151,16 @@ app.post('/api/appointments', (req, res, next) => {
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 
+// Public root status route
+app.get('/', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    service: 'eterna-backend',
+    message: 'Eterna Backend is running successfully',
+    health: '/api/health',
+  });
+});
+
 // 404 Handler for unmatched routes
 app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });

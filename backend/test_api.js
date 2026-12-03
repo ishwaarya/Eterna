@@ -32,6 +32,13 @@ const server = app.listen(PORT, async () => {
     assert.strictEqual(rootHealthRes.status, 200);
     console.log('   Health check (/health): PASS');
 
+    const rootRes = await fetch(`http://localhost:${PORT}/`);
+    const rootBody = await rootRes.json();
+    assert.strictEqual(rootRes.status, 200);
+    assert.strictEqual(rootBody.status, 'ok');
+    assert.strictEqual(rootBody.message, 'Eterna Backend is running successfully');
+    console.log('   Root route (/): PASS', rootBody);
+
     // 2. CORS check for Vercel origin, Vercel preview origin, and disallowed origin
     const allowedCorsRes = await fetch(`http://localhost:${PORT}/api/products`, {
       headers: { Origin: 'https://eterna-storefront.vercel.app' },
