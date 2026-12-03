@@ -108,7 +108,7 @@ ETERNA/
 
 ## Prerequisites
 
-- **Node.js**: v18.0.0 or higher (v20+ LTS recommended; uses ES Modules and native `fetch`)
+- **Node.js**: v20.17.0 or higher (v22/v24 supported; required by `sqlite3@6.0.1`, uses ES Modules and native `fetch`)
 - **npm**: v9.0.0 or higher (bundled with Node.js)
 - **Git**: For version control
 
@@ -277,9 +277,10 @@ Deploy the **backend on Render** first so you have its public HTTPS URL for the 
 2. Configure the service settings:
    - **Root Directory**: `backend`
    - **Runtime**: `Node`
-   - **Build Command**: `npm ci` *(cleanly installs Linux native bindings for `sqlite3` from `package-lock.json`)*
+   - **Build Command**: `npm ci` *(or `npm install`; installs native Linux N-API bindings for `sqlite3`)*
    - **Start Command**: `npm start`
    - **Health Check Path**: `/api/health`
+   - *(Note: If upgrading from an older deploy where `node_modules` was previously cached, choose **Manual Deploy → Clear build cache & deploy** in Render.)*
 3. *(Recommended for persistent SQLite data)* Attach a **Persistent Disk** in Render:
    - **Mount Path**: `/var/data`
    - **Size**: `1 GB`
